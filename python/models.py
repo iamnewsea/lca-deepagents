@@ -2,7 +2,7 @@
 
 Configures the LLM model used throughout the course.
 
-Default: Anthropic claude-haiku-4-5 (fast, cheap, great for learning).
+Default: OpenAI-compatible model configured with STRATA_MODEL.
 
 ═══════════════════════════════════════════════════════════════════════════
   ⚠  IMPORTANT: install the matching extra BEFORE swapping providers
@@ -10,8 +10,8 @@ Default: Anthropic claude-haiku-4-5 (fast, cheap, great for learning).
 
   Provider              Install command              Already installed?
   --------------------  ---------------------------  ---------------------
-  Anthropic (default)   -                            yes (default dep)
-  OpenAI                -                            yes (default dep)
+  Anthropic             -                            yes (default dep)
+  OpenAI (compatible)   -                            yes (default dep)
   Azure OpenAI          uv sync --extra azure        no - install first
   AWS Bedrock           uv sync --extra bedrock      no - install first
   Google Vertex/Gemini  uv sync --extra google       no - install first
@@ -25,7 +25,7 @@ To swap providers:
   4. Set the provider's env vars in `.env` (see notes inline).
 """
 
-import os  # noqa: F401  # used in commented-out model examples below
+import os
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -35,12 +35,12 @@ load_dotenv(dotenv_path=Path(__file__).resolve().parent / ".env", override=True)
 from langchain.chat_models import init_chat_model
 
 # ═══ Default Models ══════════════════════════════════════════════════════════
-# Workshop default: Anthropic claude-haiku-4-5, fast and cost-effective.
-# Requires ANTHROPIC_API_KEY in .env
+# Requires STRATA_MODEL, STRATA_BASE_URL and STRATA_API_KEY in .env
 # streaming=True keeps long responses (like a big write_file call) from hitting
 # the timeout: the reply arrives in chunks, so the connection never sits idle.
-model = ChatOpenAI(
+model = init_chat_model(
     model=os.environ["STRATA_MODEL"],
+    model_provider="openai",
     base_url=os.environ["STRATA_BASE_URL"],
     api_key=os.environ["STRATA_API_KEY"],
     timeout=300,
