@@ -39,12 +39,17 @@ from langchain.chat_models import init_chat_model
 # Requires ANTHROPIC_API_KEY in .env
 # streaming=True keeps long responses (like a big write_file call) from hitting
 # the timeout: the reply arrives in chunks, so the connection never sits idle.
-model = init_chat_model("anthropic:claude-haiku-4-5", timeout=60, max_retries=2, streaming=True)
-
-# A more capable model for steps that need stronger reasoning
-strong_model = init_chat_model(
-    "anthropic:claude-sonnet-5-5", timeout=120, max_retries=2, streaming=True
+model = ChatOpenAI(
+    model=os.environ["STRATA_MODEL"],
+    base_url=os.environ["STRATA_BASE_URL"],
+    api_key=os.environ["STRATA_API_KEY"],
+    timeout=300,
+    max_retries=2,
+    streaming=True,
+    use_responses_api=False,
 )
+
+strong_model = model
 
 # ═══ Alternative Models (comment out default above, uncomment one below) ═════
 # model = init_chat_model("anthropic:claude-sonnet-5-5")
