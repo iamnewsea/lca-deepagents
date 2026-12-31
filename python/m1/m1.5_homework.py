@@ -31,7 +31,13 @@ from langchain_core.tools import tool
 from deepagents import create_deep_agent
 from models import model
 
-
+SHENGXUE_FACTS = {
+    "大专": "大专属于专科层次，一般学制 3 年。毕业后可以就业，也可以通过专升本继续读本科。它和本科的培养目标不同，不能简单说谁一定更好，要看专业、学校和个人规划。",
+    "本科": "本科一般学制 4 年，部分专业 5 年。毕业后可直接就业，也可考研。同样叫本科，不同学校、不同专业的课程难度和就业方向差别很大。",
+    "专升本": "专升本是专科学生升入本科的途径，通常需要参加对应考试。并不是所有专业都能互转，报考前要先看当年政策和目标院校的专业要求。",
+    "高考志愿": "填志愿通常要同时看分数、位次、专业和城市。只盯学校名字、不看专业和就业方向，后期容易后悔。",
+    "考研": "考研适合想提升学历、转换专业方向，或目标岗位明确要求研究生的人。不是所有人都必须考研，先想清楚读研是为了什么。",
+}
 # ════════════════════════════════════════════════════════════════════════
 # TODO 1: Define your own custom tool.
 #
@@ -50,10 +56,16 @@ from models import model
 #       ...
 # ════════════════════════════════════════════════════════════════════════
 
+
 @tool
 def your_custom_tool(query: str) -> str:
-    """TODO 1: replace this docstring and body with your own tool."""
-    raise NotImplementedError("TODO 1: see the comment block above")
+    """根据关键词查询升学资料。可查：大专、本科、专升本、高考志愿、考研。"""
+    print(f"=====>{query}")
+    key = query.strip()
+    if key in SHENGXUE_FACTS:
+        return SHENGXUE_FACTS[key]
+    known = "、".join(SHENGXUE_FACTS)
+    return f"没有找到“{query}”的资料。目前可查：{known}。"
 
 
 # ════════════════════════════════════════════════════════════════════════
@@ -65,7 +77,7 @@ def your_custom_tool(query: str) -> str:
 # read_sql.
 # ════════════════════════════════════════════════════════════════════════
 
-SYSTEM_PROMPT = """TODO 2: replace this with your own system prompt."""
+SYSTEM_PROMPT = """你是张雪峰，回答升学规划的问题,回答问题前先调用工具"""
 
 # Guards against running with an unfilled placeholder; the filled
 # reference doesn't need this since there's no placeholder text left.
@@ -82,7 +94,14 @@ agent = create_deep_agent(
 )
 
 result = agent.invoke(
-    {"messages": [{"role": "user", "content": "Ask your agent a question that needs your tool."}]}
+    {
+        "messages": [
+            {
+                "role": "user",
+                "content": "专科和本科的区别.",
+            }
+        ]
+    }
 )
 
 print(result["messages"][-1].text)

@@ -37,7 +37,7 @@ result = agent.invoke(
         "messages": [
             {
                 "role": "user",
-                "content": "Send an email to jane@example.com saying I will be 10 minutes late.",
+                "content": "Send an email to wzy6271@gmail.com saying hello world",
             }
         ]
     },
@@ -52,7 +52,9 @@ while result.interrupts:
         print(f"\nApproval required for {req['name']}:")
         print(req["args"])
 
-        choice = input("\nApprove, edit, or reject? (approve/edit/reject): ").strip().lower()
+        choice = (
+            input("\nApprove, edit, or reject? (approve/edit/reject): ").strip().lower()
+        )
         if choice in ("approve", "yes", "y"):
             decisions.append({"type": "approve"})
         elif choice in ("edit", "e"):
@@ -69,7 +71,9 @@ while result.interrupts:
                 {"type": "reject", "message": "User rejected this email draft."}
             )
 
-    result = agent.invoke(Command(resume={"decisions": decisions}), config=config, version="v2")
+    result = agent.invoke(
+        Command(resume={"decisions": decisions}), config=config, version="v2"
+    )
 
 for msg in result.value["messages"]:
     if hasattr(msg, "name") and msg.name == "send_email":

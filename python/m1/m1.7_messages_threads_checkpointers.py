@@ -13,7 +13,11 @@ thread_a: RunnableConfig = {"configurable": {"thread_id": "m1-7-thread-a"}}
 thread_b: RunnableConfig = {"configurable": {"thread_id": "m1-7-thread-b"}}
 
 result = agent.invoke(
-    {"messages": [{"role": "user", "content": "Remember that my favorite colour is blue."}]},
+    {
+        "messages": [
+            {"role": "user", "content": "Remember that my favorite colour is blue."}
+        ]
+    },
     config=thread_a,
 )
 print("Thread A, turn 1:")

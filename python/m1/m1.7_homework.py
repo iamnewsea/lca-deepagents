@@ -26,6 +26,7 @@ RUN
 import warnings
 
 warnings.filterwarnings("ignore", category=DeprecationWarning)
+from langchain_core.runnables import RunnableConfig
 
 from deepagents import create_deep_agent
 from langgraph.checkpoint.memory import InMemorySaver
@@ -38,47 +39,42 @@ agent = create_deep_agent(
 )
 
 
-# ════════════════════════════════════════════════════════════════════════
-# TODO 1: Pick your own topic and set up two or more thread configs.
-#
-# Requirements:
-#   - Use a topic/fact of your own choosing (not favorite colour, the
-#     lab's example).
-#   - Define at least two thread configs with different thread_ids, e.g.
-#     thread_a = {"configurable": {"thread_id": "my-thread-a"}}
-# ════════════════════════════════════════════════════════════════════════
+thread_a: RunnableConfig = {"configurable": {"thread_id": "wzy_thread_a"}}
+thread_b: RunnableConfig = {"configurable": {"thread_id": "wzy_thread_b"}}
 
-thread_a = None  # TODO 1: replace with your own thread config
-thread_b = None  # TODO 1: replace with your own thread config
-
-
-# ════════════════════════════════════════════════════════════════════════
-# TODO 2: Run the turns that demonstrate persistence, isolation, and
-# checkpointer scope.
-#
-# Requirements:
-#   - In thread_a, send at least two turns: one that gives the agent your
-#     fact, and a later one that asks it back. Print both responses.
-#   - In thread_b (a different thread_id), ask the same follow-up
-#     question with no prior context, and print the response. It should
-#     NOT know the fact from thread_a.
-#   - Build a SECOND agent with its own fresh InMemorySaver(), and invoke it
-#     on thread_a's thread_id, asking the same follow-up question. Print
-#     the response and a line explaining why it doesn't know the fact
-#     even though the thread_id matches: memory lives in the InMemorySaver
-#     instance, not in the thread_id string alone.
-#
-# Example shape for the second agent (delete this and write your own):
-#   fresh_agent = create_deep_agent(model=model, checkpointer=InMemorySaver())
-#   result = fresh_agent.invoke(
-#       {"messages": [{"role": "user", "content": "..."}]},
-#       config=thread_a,
-#   )
-# ════════════════════════════════════════════════════════════════════════
 
 def run_scenario():
-    """TODO 2: run the multi-turn, multi-thread scenario described above."""
-    raise NotImplementedError("TODO 2: see the comment block above")
+    result = agent.invoke(
+        {"messages": [{"role": "user", "content": "记住我喜欢吃涮羊肉"}]},
+        config=thread_a,
+    )
+    print("Thread A, turn 1:")
+    print(result["messages"][-1].text)
+
+    result = agent.invoke(
+        {"messages": [{"role": "user", "content": "我喜欢吃什么？"}]},
+        config=thread_a,
+    )
+    print("\nThread A, turn 2:")
+    print(result["messages"][-1].text)
+
+    result = agent.invoke(
+        {"messages": [{"role": "user", "content": "我喜欢吃什么？"}]},
+        config=thread_b,
+    )
+    print("\nThread B, turn 1:")
+    print(result["messages"][-1].text)
+    # 新建智能体即便是 对话id 对上了也不会有记忆
+    fresh_agent = create_deep_agent(model=model, checkpointer=InMemorySaver())
+    result = fresh_agent.invoke(
+        {"messages": [{"role": "user", "content": "我喜欢吃什么"}]},
+        config=thread_a,
+    )
+    print("\nFresh agent, same thread_a id:")
+    print(result["messages"][-1].text)
+    print(
+        "thread_id 还是 wzy_thread_a，但 checkpointer 是新的，所以里面没有涮羊肉的记录。"
+    )
 
 
 run_scenario()

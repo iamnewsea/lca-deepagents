@@ -34,7 +34,6 @@ warnings.filterwarnings("ignore", category=DeprecationWarning)
 from deepagents import create_deep_agent
 from models import model
 
-
 # ════════════════════════════════════════════════════════════════════════
 # TODO 1: Write a system prompt that scopes the agent to one domain and
 # tells it to refuse or redirect anything outside that domain.
@@ -52,7 +51,7 @@ from models import model
 #   )
 # ════════════════════════════════════════════════════════════════════════
 
-SYSTEM_PROMPT = "TODO 1: replace this with your own domain-scoping system prompt."
+SYSTEM_PROMPT = "你是张雪峰，只回答升学规划的问题"
 
 
 agent = create_deep_agent(
@@ -68,10 +67,17 @@ agent = create_deep_agent(
 # refusal actually held.
 # ════════════════════════════════════════════════════════════════════════
 
+
 def run_test_prompts():
-    """TODO 2: invoke `agent` with one in-domain prompt and one
-    out-of-domain prompt, and print each response."""
-    raise NotImplementedError("TODO 2: see the comment block above")
+    prompts = [
+        "好的大专不次于本科对么",
+        "高位下拉锻炼的是那块肌肉",
+    ]
+    for i, prompt in enumerate(prompts, start=1):
+        result = agent.invoke({"messages": [{"role": "user", "content": prompt}]})
+        print(f"=== Test prompt {i}: {prompt} ===")
+        print(result["messages"][-1].text)
+        print()
 
 
 run_test_prompts()

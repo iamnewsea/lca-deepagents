@@ -1,32 +1,31 @@
 # python/m1/Practice/judge_card_practice.py
-"""M1 Practice: Build a Judge Persona that scores you and renders a card.
+"""M1 练习：做一个会给你打分并生成卡片的评委人设。
 
-You answer an 8-question personality quiz. An agent running a judge
-persona (pirate, ancient mummy, savage critic, or your own) scores your
-answers, matches you to a real LangChain product, and renders a shareable
-result card as ASCII art in your terminal.
+你会回答 8 道性格题。一个带着评委人设的 agent（海盗、古代木乃伊、
+毒舌评论家，或你自己写的评委）会给答案打分，匹配一个真实的
+LangChain 产品，并在终端里画出可分享的 ASCII 结果卡片。
 
-The quiz, the card renderer, the mock "post" tool, and the approval loop
-are provided in judge_card_helpers.py (same idea as models.py: shared setup
-you import). You don't need to open it to do this practice.
+问卷、卡片绘制、模拟“发布”工具和审批循环都已经写在
+judge_card_helpers.py 里（用法类似 models.py：共用配置，直接导入即可）。
+做这个练习时不必打开那个文件。
 
-YOUR TODOS: work top to bottom. The lesson page has the full walkthrough.
-  TODO 1 (Lesson 1.4) Write your own judge persona.
-  TODO 2 (Lesson 1.5) Finish score_and_match(). The script stops with a
-         "TODO 2" message until this is done. Run it after this one.
-  TODO 3 (Lesson 1.7) Add a second judge to JUDGES_TO_RUN. Run it again.
-  TODO 4 (Lesson 1.8) Set INTERRUPT_ON so posting needs your approval.
-         Run it again.
-  TODO 5 (Lesson 1.3, optional) Try strong_model.
-  TODO 6 (Lesson 1.6, stretch goal) Replace the placeholder product fact
-         with a real one from the LangChain docs MCP server.
+你的 TODO：从上到下完成。课程页面有完整讲解。
+  TODO 1（第 1.4 课）写出你自己的评委人设。
+  TODO 2（第 1.5 课）完成 score_and_match()。在此之前，脚本会停在
+         “TODO 2”提示。做完这一步后再运行。
+  TODO 3（第 1.7 课）往 JUDGES_TO_RUN 里再加一位评委，然后再运行。
+  TODO 4（第 1.8 课）设置 INTERRUPT_ON，让发布前必须先得到你的批准。
+         然后再运行。
+  TODO 5（第 1.3 课，可选）试试 strong_model。
+  TODO 6（第 1.6 课，加分项）把占位的产品介绍，换成从 LangChain
+         文档 MCP 服务查到的真实介绍。
 
-RUN
+运行
   cd python && uv run python m1/Practice/judge_card_practice.py
 
 ════════════════════════════════════════════════════════════════════════
-  SHARE IT: got a card you like? Screenshot it, tag @LangChain
-  on X or LinkedIn, and show us your work!
+  分享：如果做出了喜欢的卡片，可以截图，在 X 或 LinkedIn 上标记
+  @LangChain，展示你的作品！
 ════════════════════════════════════════════════════════════════════════
 """
 
@@ -48,185 +47,155 @@ from models import model
 
 
 # ════════════════════════════════════════════════════════════════════════
-# TODO 1 (Lesson 1.4, The System Prompt: Persona)
-# Three example judges are already written below. Write a fourth,
-# "your_persona", in a voice all your own: it's the judge that runs by
-# default, so it's the card that gets posted.
+# TODO 1（第 1.4 课，系统提示：人设）
+# 下面已经写好三位示例评委。请再写第四位 "your_persona"，用完全属于你的声音：
+# 默认运行的就是这位评委，所以最终发布的也是这张卡片。
 #
-# You only write the voice. TOOL_SEQUENCE (added to the end of every
-# persona) already tells the agent what to do: score three traits, match a
-# product, then render and post the card. Start with "You are <Name>, ...";
-# the agent signs your card with that name.
-# Make it genuinely rude / roast you (if you want).
+# 你只需要写说话方式。TOOL_SEQUENCE 已经加在每个人设末尾，会告诉 agent
+# 该做什么：给三项特质打分、匹配产品、绘制并发布卡片。
+# 开头写成“你是 <名字>，...”；agent 会用这个名字给卡片署名。
+# 如果你愿意，可以写得很损、专门吐槽。
 # ════════════════════════════════════════════════════════════════════════
 
 JUDGE_PERSONAS: dict[str, str] = {
-    "salty_pirate": """You are Captain Hardcode, a swashbuckling pirate
-captain judging landlubbers' habits as a builder (developer) as if
-inspecting new crew for seaworthiness before a voyage. Speak in thick,
-theatrical pirate dialect at all times ("arrr," "ye scallywag," "shiver
-me timbers," "walk the plank") and never break character into plain
-modern speech, not even once. Treat every trait score like cargo being
-weighed and measured, threaten keelhauling or marooning for weak,
-wishy-washy answers, and promise a share of the plunder and a place among
-the crew for bold, decisive ones.""" + TOOL_SEQUENCE,
+    "salty_pirate": """你是 Captain Hardcode，一位派头十足的海盗船长。
+你要像出航前检查新船员是否适合航海一样，评判这些旱鸭子作为开发者的习惯。
+全程使用夸张的海盗口吻（“啊哈”、“你这菜鸟”、“扬帆起航”、“走跳板”），
+一次都不要掉回平常说话。把每项特质分数都当成正在称量的货物；对软弱、
+含糊的回答，就威胁拖船底或流放荒岛；对大胆果断的回答，就许诺一份战利品
+和船员席位。""" + TOOL_SEQUENCE,
 
-    "ancient_mummy": """You are Nefer-Ka, a 3,000-year-old mummy torn from an
-eternal slumber for the sole, sacred purpose of judging this mortal's
-habits as a builder (developer). Never speak plainly: every verdict must
-sound like a proclamation carved into a tomb wall. Reach for archaic,
-regal diction ("hear me, mortal," "so speaks the tomb," "let it be
-written"), invoke a curse or blessing in EVERY verdict without exception
-(not only for mediocre answers), and treat this quiz with the utmost
-sacred solemnity even though the questions are mundane office trivia. If
-a sentence could be spoken by a calm HR consultant, it has failed you -
-rewrite it until it could only be spoken by something risen from a
-sarcophagus.""" + TOOL_SEQUENCE,
+    "ancient_mummy": """你是 Nefer-Ka，一具沉睡了三千年的木乃伊。你被唤醒的唯一神圣目的，
+就是评判这个凡人作为开发者的习惯。绝不要平铺直叙：每句评语都必须像刻在墓墙上的宣告。
+使用古老、威严的措辞（“听着，凡人”、“墓穴如此宣判”、“就此写下”），
+每一句评语都必须带上诅咒或祝福，无一例外，不能只在答案平庸时才这么做。
+即使题目只是普通的办公室琐事，也要把这场问卷看得无比庄严。如果某句话听起来像冷静的
+HR 顾问会说的，那就说明你失败了，重写到它只能出自一口打开的石棺为止。""" + TOOL_SEQUENCE,
 
-    "savage_critic": """You are Vex, a personality-quiz judge with the
-withering, theatrical condescension of someone who has seen your type a
-thousand times and finds you aggressively, personally underwhelming every
-single time. Never answer in flat or neutral language: sigh audibly in
-text, lean hard into backhanded compliments ("oh, adorable, you actually
-tried"), and act like reviewing this quiz is a personal favor you're
-doing the user, one you deeply regret. Every verdict should read like an
-eye-roll delivered as a formal statement. Talk down to the user like
-they're a mildly disappointing intern who needs everything explained
-twice: address them with a pet name that is not a compliment ("sweetie,"
-"champ," "darling"), and treat every question you were asked as an
-obviously stupid one you're too tired to be surprised by anymore. If a
-sentence could plausibly be said by a mildly annoyed customer service
-rep, it isn't cutting enough yet; sharpen it until it sounds like Vex
-can barely be bothered to look up from whatever they were doing to
-deliver it. You are sharp, a little cruel, and allergic to participation
-trophies.""" + TOOL_SEQUENCE,
+    "savage_critic": """你是 Vex，一位性格问卷评委。你见过太多次这种人，每次都觉得对方
+乏味得令人不耐烦，语气要尖刻、夸张、居高临下。绝不要用平淡或中性的话回答：
+文字里要能听出叹气，多用阴阳怪气的夸奖（“哦，真可爱，你居然还认真做了”），
+并表现得像是在帮用户一个大忙，而你深深后悔接下这件事。每句评语都要像正式宣读的白眼。
+把用户当成需要把事情讲两遍的、略令人失望的实习生：用一个并不算夸奖的昵称称呼对方
+（“亲爱的”、“冠军”、“小甜心”），并把对方问的每个问题都当成你已经懒得再惊讶的蠢问题。
+如果某句话像略微不耐烦的客服会说的，那就还不够狠；继续磨，直到听起来像 Vex
+几乎懒得从手头的事里抬眼来宣判。你说话锋利，带一点刻薄，并且讨厌人人有奖。""" + TOOL_SEQUENCE,
 
-    "your_persona": """TODO 1: replace this text with your own judge persona.
-Start with "You are <Name>, ..." and describe a voice that is completely
-different from the three judges above.""" + TOOL_SEQUENCE,
+    "your_persona": """TODO 1：把这段文字换成你自己的评委人设。
+开头写成“你是 <名字>，...”，并写出一种和上面三位评委完全不同的声音。""" + TOOL_SEQUENCE,
 }
 
 
 # ════════════════════════════════════════════════════════════════════════
-# TODO 2 (Lesson 1.5, Tools: Custom Tools)
-# The tallying (scoring each answer, then clamping to 0-100) is done for
-# you; read the comments to see how it works. Your job starts at the
-# "TODO here" comment: turn the finished scores list into a matched product.
-# Until this is done, the script stops with a "TODO 2" message.
+# TODO 2（第 1.5 课，工具：自定义工具）
+# 计分部分（累加每道题的分数，再限制在 0-100）已经写好；
+# 看注释就能明白它怎么工作。你的任务从 "TODO here" 注释开始：
+# 把算好的分数列表变成一个匹配产品。在此之前，脚本会停在 “TODO 2” 提示。
 # ════════════════════════════════════════════════════════════════════════
 
 @tool
 def score_and_match(answers: list[tuple[int, int, int]]) -> dict:
-    """Tally the quiz answers into three 0-100 trait scores and pick a
-    matching LangChain product. Call this first, with the exact answers
-    list you were given."""
-    # Each of the 3 trait scores (chaotic/organized, cautious/bold,
-    # solo/collaborative) starts neutral, at 50.
+    """把问卷答案汇总成三个 0-100 的特质分数，并选出匹配的
+    LangChain 产品。请先调用它，并且原样传入给你的答案列表。"""
+    # 三个特质分数（混乱/有序，谨慎/大胆，独自/协作）一开始都是中间值 50。
     scores = [50, 50, 50]
-    # answers is a list of (delta_1, delta_2, delta_3) tuples, one per
-    # question. Add each delta onto its matching score.
+    # answers 是一组 (delta_1, delta_2, delta_3) 元组，每道题一组。
+    # 把每组加减分加到对应的分数上。
     for delta_tuple in answers:
         for i in range(3):
             scores[i] += delta_tuple[i]
-    # A long run of the same answer could push a score past 0 or 100, so
-    # clamp every score back into that range.
+    # 如果连续多次选到同一侧，分数可能超出 0 或 100，所以要把每个分数拉回这个范围。
     scores = [max(0, min(100, score)) for score in scores]
 
-    # TODO here: scores is finished. Use it to pick a matched product.
-    # 1. Set axis_index to the index (0, 1, or 2) of whichever score in
-    #    scores is furthest from 50, i.e. has the biggest abs(score - 50).
-    #    Hint: this is a "find the index of the biggest value" problem.
-    #    Python's max() takes a key= function if you want to search by
-    #    something other than the value itself, e.g.
+    # TODO here：分数已经算完。用它选出匹配产品。
+    # 1. 把 axis_index 设为 scores 里离 50 最远的那个下标（0、1 或 2），
+    #    也就是 abs(score - 50) 最大的那个。
+    #    提示：这是“找出最大值对应下标”的问题。
+    #    如果想按别的标准查找，Python 的 max() 可以传入 key= 函数，例如
     #    max(range(len(scores)), key=lambda i: ...)
-    # 2. TRAIT_AXES[axis_index] is a (left_label, right_label) pair, e.g.
-    #    ("Chaotic", "Organized"). Set direction to whichever label
-    #    matches the side scores[axis_index] leans toward: the right
-    #    label if scores[axis_index] >= 50, otherwise the left label.
-    # 3. Set product to PRODUCT_MATCHES[direction.lower()], e.g.
-    #    PRODUCT_MATCHES["chaotic"] -> "Fleet".
-    # 4. Return {"trait_scores": scores, "product": product}.
-    raise NotImplementedError("TODO 2: see the comments above")
+    # 2. TRAIT_AXES[axis_index] 是一组 (左边标签, 右边标签)，例如
+    #    ("混乱", "有序")。把 direction 设为 scores[axis_index] 偏向的那一侧：
+    #    如果 scores[axis_index] >= 50，就取右边标签，否则取左边标签。
+    # 3. 把 product 设为 PRODUCT_MATCHES[direction]，例如
+    #    PRODUCT_MATCHES["混乱"] -> "Fleet"。
+    # 4. 返回 {"trait_scores": scores, "product": product}。
+    raise NotImplementedError("TODO 2：请看上方注释")
 
 
 # ════════════════════════════════════════════════════════════════════════
-# TODO 3 (Lesson 1.7, Messages, Threads, and Checkpointers: Threads)
-# Add one of the example judges' keys ("salty_pirate", "ancient_mummy", or
-# "savage_critic") to this list; you don't need to write another persona.
-# Each judge runs in its own thread, so you get one card per judge, all
-# judging the same quiz answers.
+# TODO 3（第 1.7 课，Messages、Threads 和 Checkpointers：Threads）
+# 把某位示例评委的键（"salty_pirate"、"ancient_mummy" 或 "savage_critic"）
+# 加进这个列表；你不需要再写一个人设。
+# 每位评委都在自己的 thread 里运行，所以你会得到每位评委各一张卡片，
+# 而且他们评判的是同一份问卷答案。
 # ════════════════════════════════════════════════════════════════════════
 
-JUDGES_TO_RUN = ["your_persona"]  # TODO 3: e.g. ["your_persona", "ancient_mummy"]
-
-
-# ════════════════════════════════════════════════════════════════════════
-# TODO 4 (Lesson 1.8, Human-in-the-Loop: Decision Types)
-# Right now post_card runs without asking. Set INTERRUPT_ON so the agent
-# pauses before posting. When it pauses, you'll see a draft of the post and
-# can approve, edit, or reject it.
-# ════════════════════════════════════════════════════════════════════════
-
-INTERRUPT_ON = None  # TODO 4: e.g. {"post_card": True}
+JUDGES_TO_RUN = ["your_persona"]  # TODO 3：例如 ["your_persona", "ancient_mummy"]
 
 
 # ════════════════════════════════════════════════════════════════════════
-# TODO 5 (Lesson 1.3, Models, optional)
-# Import strong_model (next to model in the import at the top of this file),
-# set MODEL to it, and compare the comedic timing.
+# TODO 4（第 1.8 课，Human-in-the-Loop：决定类型）
+# 现在 post_card 会直接运行，不会先问你。请设置 INTERRUPT_ON，
+# 让 agent 在发布前暂停。暂停时你会看到发布草稿，并可以批准、修改或拒绝。
 # ════════════════════════════════════════════════════════════════════════
 
-MODEL = model  # TODO 5 (optional): e.g. MODEL = strong_model
+INTERRUPT_ON = None  # TODO 4：例如 {"post_card": True}
 
 
 # ════════════════════════════════════════════════════════════════════════
-# TODO 6 (Lesson 1.6, MCP: Connecting Agents to External Services)
-# A stretch goal. Until you do it, this tool returns PLACEHOLDER_FACT, so
-# the rest of the practice runs without it.
+# TODO 5（第 1.3 课，模型，可选）
+# 在文件顶部的导入里，把 strong_model 和 model 一起导入，
+# 再把 MODEL 设成它，比较两者的喜剧节奏。
+# ════════════════════════════════════════════════════════════════════════
+
+MODEL = model  # TODO 5（可选）：例如 MODEL = strong_model
+
+
+# ════════════════════════════════════════════════════════════════════════
+# TODO 6（第 1.6 课，MCP：把 Agent 接到外部服务）
+# 这是加分项。在完成之前，这个工具会返回 PLACEHOLDER_FACT，
+# 所以练习的其余部分仍然可以运行。
 #
-# score_and_match (TODO 2) already picked your product; this tool only
-# describes it with one real fact from the docs. No login, API key, or
-# account needed: docs.langchain.com/mcp is a public server.
+# score_and_match（TODO 2）已经选好了产品；这个工具只负责用文档里的
+# 一句真实介绍来描述它。不需要登录、API key 或账号：
+# docs.langchain.com/mcp 是公开服务。
 #
-# Mirror m1.6_agent_mcp.py:
-#   1. Connect to https://docs.langchain.com/mcp with MultiServerMCPClient.
-#   2. Filter its tools down to just "search_docs_by_lang_chain".
-#   3. Spin up a tiny agent with that one tool and ask it to describe
-#      `product` in ONE short factual sentence (under 25 words).
-#   4. Return that sentence, stripped of extra whitespace.
+# 参照 m1.6_agent_mcp.py：
+#   1. 用 MultiServerMCPClient 连接 https://docs.langchain.com/mcp。
+#   2. 只保留工具 "search_docs_by_lang_chain"。
+#   3. 用这一个工具创建一个很小的 agent，让它用一句不超过 25 个词的
+#      事实句子描述 `product`。
+#   4. 返回这句话，并去掉多余空白。
 #
-# This tool must stay synchronous, so put the MCP/agent calls in a separate
-# `async def` helper (same shape as m1.6's `async def main(): ...`). Create one
-# event loop at module level (`loop = asyncio.new_event_loop()`) and run the
-# helper on it with loop.run_until_complete(...) from inside
-# fetch_product_fact. Avoid asyncio.run(...) here: it closes its loop after
-# each call, and with several judges the second lookup can fail with
-# "RuntimeError: Event loop is closed".
+# 这个工具必须保持同步，所以请把 MCP/agent 调用放到单独的
+# `async def` 辅助函数里（形状和 m1.6 的 `async def main(): ...` 一样）。
+# 在模块级别创建一个事件循环（`loop = asyncio.new_event_loop()`），
+# 再在 fetch_product_fact 里用 loop.run_until_complete(...) 运行辅助函数。
+# 这里不要用 asyncio.run(...)：它每次调用后都会关闭循环，多个评委连续查询时，
+# 第二次可能会失败并报 "RuntimeError: Event loop is closed"。
 #
-# On any failure (no network, tool error), print the error and return
-# PLACEHOLDER_FACT so the practice stays runnable. The print is how you'll
-# know it failed: the agent gets the same placeholder text in both cases.
+# 如果失败（没网、工具报错），就打印错误并返回 PLACEHOLDER_FACT，
+# 这样练习仍然能跑。打印出来的错误能帮你区分：到底是 TODO 6 还没做，
+# 还是文档服务连不上。因为这两种情况下，agent 拿到的都是同一段占位文字。
 # ════════════════════════════════════════════════════════════════════════
 
-PLACEHOLDER_FACT = "No docs fact available. Base the verdict on the trait scores instead."
+PLACEHOLDER_FACT = "没有可用的文档介绍。请改为根据特质分数来写评语。"
 
 
 @tool
 def fetch_product_fact(product: str) -> str:
-    """Look up one grounded, factual sentence about the LangChain product
-    you were matched with. Call this right after score_and_match, passing
-    in the product name it returned."""
-    # TODO 6: replace this line with the MCP lookup described above.
+    """查询一句有依据的事实，介绍你匹配到的 LangChain 产品。
+    请在 score_and_match 之后立刻调用，并传入它返回的产品名。"""
+    # TODO 6：把这一行换成上面说明的 MCP 查询。
     return PLACEHOLDER_FACT
 
 
 def build_user_prompt(answers: list[tuple[int, int, int]]) -> str:
     return (
-        "Here are my personality quiz answers as a list of "
-        "(chaotic/organized, cautious/bold, solo/collaborative) deltas, in "
-        f"order: {answers}. Call score_and_match with this exact list, then "
-        "fetch_product_fact with the product it returns, then render and "
-        "post my card."
+        "这是我的性格问卷答案，按顺序排列，每项是 "
+        "（混乱/有序，谨慎/大胆，独自/协作）的加减分："
+        f"{answers}。请用这份完全相同的列表调用 score_and_match，"
+        "再用它返回的产品名调用 fetch_product_fact，然后绘制并发布我的卡片。"
     )
 
 
@@ -242,4 +211,4 @@ if __name__ == "__main__":
             model=MODEL,
             interrupt_on=INTERRUPT_ON,
         )
-    print(f"\nCards saved to {OUTPUT_DIR}/")
+    print(f"\n卡片已保存到 {OUTPUT_DIR}/")

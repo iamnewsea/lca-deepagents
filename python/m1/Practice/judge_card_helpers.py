@@ -1,10 +1,9 @@
 # python/m1/Practice/judge_card_helpers.py
-"""Provided setup for judge_card_practice.py: the quiz, the ASCII card
-renderer, persona styling, the "publish" tool, and the invoke/interrupt-
-resume loop.
+"""给 judge_card_practice.py 提供的现成零件：问卷、ASCII 卡片绘制、
+评委样式、模拟“发布”工具，以及调用和中断后续跑循环。
 
-Nothing in here is a TODO. Read render_card()'s docstring if you want to
-restyle a card, otherwise you shouldn't need to open this file.
+这里没有 TODO。如果想改卡片样式，可以看 render_card() 的说明；
+否则做这个练习时通常不用打开这个文件。
 """
 
 from __future__ import annotations
@@ -24,54 +23,37 @@ from deepagents import create_deep_agent
 OUTPUT_DIR = Path(__file__).parent / "output"
 OUTPUT_DIR.mkdir(exist_ok=True)
 
-# Shared tool-calling steps appended to every persona in JUDGE_PERSONAS, so
-# each persona string only needs to define its voice, not repeat the
-# mechanics.
+# 追加到 JUDGE_PERSONAS 里每个人设后面的共用工具步骤。
+# 这样每个人设只需要写自己的说话方式，不用重复操作流程。
 TOOL_SEQUENCE = """
-This is a single-shot judgment call: you will not get a reply if you ask a
-question, and refusing or asking for more information is not an option.
-Always call the matched product by the exact name score_and_match
-returned (e.g. "Fleet"); never an older or alternate name for it (e.g.
-"Agent Builder"), even if you recall one from your own knowledge. Never
-use an em dash (—) or a hyphen used as a standalone connector (" - ")
-anywhere in your verdict or caption text. Use only a comma, a period, a
-colon, or a semicolon to join clauses instead.
-These steps are a strict dependency chain, not independent work you can
-parallelize: each one needs the previous one's actual result (the fact,
-the trait_scores, the render_card success) before it can run. Call
-exactly one of these tools per turn and wait for its result before
-calling the next one; never call two of them in the same response, even
-if you're confident you already know what the next call's arguments
-will be.
-1. Call score_and_match with the quiz answers list you were given, exactly
-   as given.
-2. Call fetch_product_fact with the product name score_and_match returned.
-3. Decide a "builder (developer) type" headline and a one-line verdict in
-   your voice, using the trait_scores and the fact you just got. Open the
-   verdict by naming the matched product directly (e.g. "Fleet is your
-   match" or, in a pirate's voice, "Ye've earned Fleet, matey"), then
-   explain why in one clause grounded in the fact you fetched; don't
-   bury the product in a dependent clause at the end.
-4. Call render_card with your builder_type, your judge_name, your verdict,
-   the trait_scores, and the product.
-5. Once that succeeds, call post_card with a one-line caption. Unlike
-   your verdict, write this one in plain, casual, polished modern
-   English, not your persona's voice, the way you'd actually post it
-   yourself. It should read like a real completion announcement: you
-   just finished Module 1 of LangChain's Deep Agents course, built this
-   practice exercise, and got named your builder_type. Name the product
-   score_and_match matched you with explicitly and plainly (e.g.
-   "assigned: Fleet"), then give one concrete reason it fits, not a
-   vague invented tagline about what the product does. E.g. "Just
-   finished Module 1 of LangChain's Deep Agents course and built a quiz
-   that judges your dev habits. Got named The Pragmatic Orchestrator and
-   assigned Fleet, no-code agents with built-in approvals. Feels about
-   right."
+这是一次性评判：如果你提问，不会得到回复；拒绝回答或要求补充信息也不允许。
+必须使用 score_and_match 返回的准确产品名（例如 "Fleet"）；不要使用旧名或别名
+（例如 "Agent Builder"），即使你自己记得那个名字。评语和发布文案里不要使用
+破折号（—），也不要使用单独出现的连接符（" - "）。连接分句时只用逗号、句号、
+冒号或分号。
+这些步骤是严格的依赖链，不能并行：每一步都需要上一步的真实结果
+（事实、trait_scores、render_card 是否成功）才能继续。每轮只调用其中一个工具，
+等它返回后再调用下一个；即使你觉得自己已经知道下一步参数，也不要在同一次回复里
+同时调用两个工具。
+1. 用给你的问卷答案列表原样调用 score_and_match。
+2. 用 score_and_match 返回的产品名调用 fetch_product_fact。
+3. 根据 trait_scores 和刚拿到的事实，用你的口吻决定一个“开发者类型”标题，
+   以及一句评语。评语开头直接点出匹配到的产品（例如“Fleet 就是你的匹配结果”，
+   或海盗口吻的“你赢得了 Fleet，伙计”），再用一个分句结合刚查到的事实解释原因；
+   不要把产品名藏到句尾的从句里。
+4. 用你的 builder_type、judge_name、verdict、trait_scores 和 product 调用 render_card。
+5. 成功后再用一句发布文案调用 post_card。和评语不同，这句要用平常、自然、干净的
+   现代中文，不要用人设口吻，就像你自己真的会发出去那样。它应该读起来像一条真实的
+   完成公告：你刚完成 LangChain Deep Agents 课程的 Module 1，做了这个练习，并得到了
+   你的 builder_type。明确写出 score_and_match 匹配到的产品（例如“分配结果：Fleet”），
+   再给一个具体理由说明为什么合适，不要编一句空泛口号。例如：“刚完成 LangChain
+   Deep Agents 课程 Module 1，做了一个评判开发习惯的问卷。我被评为务实的编排者，
+   并匹配到 Fleet，也就是带审批的无代码智能体。感觉挺准。”
 """
 
 RESET = "\033[0m"
 BOLD = "\033[1m"
-DEFAULT_COLOR = "\033[92m"  # bright green (unstyled personas, e.g. your own)
+DEFAULT_COLOR = "\033[92m"  # 亮绿色（没有单独样式的人设，比如你自己的）
 
 DEFAULT_MASCOT = "\n".join([
     " ___",
@@ -80,100 +62,96 @@ DEFAULT_MASCOT = "\n".join([
     " | |",
 ])
 
-# The 3 fixed personality axes the quiz scores you on. Each trait score
-# (0-100, from score_and_match in judge_card_practice.py) says how far
-# toward the *right* label you land.
-TRAIT_AXES = [("Chaotic", "Organized"), ("Cautious", "Bold"), ("Solo", "Collaborative")]
+# 问卷打分用的 3 条固定性格轴。每个分数（0-100，来自
+# judge_card_practice.py 里的 score_and_match）表示结果有多靠近右边的标签。
+TRAIT_AXES = [("混乱", "有序"), ("谨慎", "大胆"), ("独自", "协作")]
 
-# 8 fixed quiz questions. Each choice carries a (chaotic/organized,
-# cautious/bold, solo/collaborative) delta applied to a running score that
-# starts at 50 per axis.
+# 8 道固定问卷题。每个选项带一组
+# （混乱/有序，谨慎/大胆，独自/协作）的加减分，三项初始分都是 50。
 QUIZ_QUESTIONS = [
     {
-        "question": "It's 9am, you have 3 unread pings and one big task due today.",
+        "question": "现在是早上 9 点，你有 3 条未读消息，还有一件今天要交的大事。",
         "choices": [
-            ("Reply to all three immediately, big task can wait", (-2, 0, 2)),
-            ("Silence notifications, focus on the big task first", (2, 0, -2)),
-            ("Skim them, answer only the urgent one, then dive in", (0, 1, 0)),
+            ("立刻回复这三条，大事可以先放一放", (-2, 0, 2)),
+            ("关掉通知，先专心做那件大事", (2, 0, -2)),
+            ("先扫一眼，只回紧急的那条，然后开始做事", (0, 1, 0)),
         ],
     },
     {
-        "question": "You find a bug in code you didn't write. It's not blocking you.",
+        "question": "你在别人写的代码里发现一个 bug，但它并不挡你当前的工作。",
         "choices": [
-            ("Fix it immediately, mid-task", (-1, 2, 0)),
-            ("File a ticket, get back to what you were doing", (1, -1, 1)),
-            ("Leave a comment, let the original author decide", (0, -2, 1)),
+            ("做到一半也立刻修掉", (-1, 2, 0)),
+            ("先提个工单，然后回到自己手头的事", (1, -1, 1)),
+            ("留一句评论，让原作者自己决定", (0, -2, 1)),
         ],
     },
     {
-        "question": "Your project's plan just changed with zero warning.",
+        "question": "项目计划突然变了，事先完全没有通知。",
         "choices": [
-            ("Thrilling. Let's improvise.", (-2, 1, 0)),
-            ("Panic quietly, then rebuild the plan from scratch.", (2, -1, 0)),
-            ("Ask the team what changed and why before reacting.", (0, 0, 2)),
+            ("太刺激了，随机应变吧。", (-2, 1, 0)),
+            ("先默默慌一下，再把计划从头重做。", (2, -1, 0)),
+            ("先问团队改了什么、为什么改，再决定怎么做。", (0, 0, 2)),
         ],
     },
     {
-        "question": "How do you feel about shipping code you haven't fully tested?",
+        "question": "你怎么看待发布还没充分测试的代码？",
         "choices": [
-            ("Ship it, fix forward.", (-1, 2, 0)),
-            ("Absolutely not, I need to be sure.", (1, -2, 0)),
-            ("Depends who's watching the deploy.", (0, 0, 1)),
+            ("先发，出了问题再修。", (-1, 2, 0)),
+            ("绝对不行，我必须先确认没问题。", (1, -2, 0)),
+            ("看这次发布有谁在盯着。", (0, 0, 1)),
         ],
     },
     {
-        "question": "Pick your ideal work session:",
+        "question": "选出你最理想的工作时段：",
         "choices": [
-            ("Solo, headphones on, no meetings.", (0, 0, -2)),
-            ("Pair programming, thinking out loud with someone.", (0, 0, 2)),
-            ("Whiteboarding with the whole team.", (-1, 1, 2)),
+            ("独自工作，戴上耳机，不开会。", (0, 0, -2)),
+            ("结对编程，边做边和别人讨论。", (0, 0, 2)),
+            ("和整个团队一起白板讨论。", (-1, 1, 2)),
         ],
     },
     {
-        "question": "Someone asks you to review their PR right now.",
+        "question": "有人现在就请你审查他们的 PR。",
         "choices": [
-            ("Sure, dropping what I'm doing to look now.", (0, -1, 2)),
-            ("I'll finish my current task first, then review.", (1, 0, 0)),
-            ("Skim it fast, leave a couple comments, move on.", (-1, 0, 1)),
+            ("好，我先放下手头的事去看。", (0, -1, 2)),
+            ("我先做完当前任务，再去审查。", (1, 0, 0)),
+            ("快速扫一眼，留几条评论，然后继续。", (-1, 0, 1)),
         ],
     },
     {
-        "question": "Your build just failed in CI. What's your first move?",
+        "question": "CI 构建刚刚失败了。你的第一步是什么？",
         "choices": [
-            ("Re-run it, probably flaky.", (-1, 1, 0)),
-            ("Read the full log before touching anything.", (1, -1, 0)),
-            ("Ping whoever touched that file last.", (0, 0, 2)),
+            ("重新跑一次，多半是偶发失败。", (-1, 1, 0)),
+            ("先把完整日志看完，再动手。", (1, -1, 0)),
+            ("去问最后改过那个文件的人。", (0, 0, 2)),
         ],
     },
     {
-        "question": "How do you feel about writing documentation?",
+        "question": "你怎么看待写文档？",
         "choices": [
-            ("Write it as I go, future me will thank me.", (1, -1, 0)),
-            ("I'll write it eventually. Probably.", (-2, 1, -1)),
-            ("Only if someone else is going to read it soon.", (0, 0, 1)),
+            ("边做边写，以后的我会感谢现在的我。", (1, -1, 0)),
+            ("以后总会写的。大概吧。", (-2, 1, -1)),
+            ("只有很快会有别人来读时才写。", (0, 0, 1)),
         ],
     },
 ]
 
-# One real LangChain product per axis-leaning direction, keyed lowercase.
-# (See https://docs.langchain.com for the full product lineup.) This
-# lookup is what decides which product you get; TODO 6's MCP call only
-# describes whichever product this table already picked, it doesn't
-# choose it.
+# 每个性格倾向对应一个真实的 LangChain 产品。
+# （完整产品列表见 https://docs.langchain.com。）
+# 这张表决定你会匹配到哪个产品；TODO 6 的 MCP 调用只负责描述
+# 这张表已经选中的产品，并不负责挑选产品。
 PRODUCT_MATCHES = {
-    "chaotic": "Fleet",
-    "organized": "Evaluation",
-    "cautious": "Observability",
-    "bold": "Engine",
-    "solo": "Sandboxes",
-    "collaborative": "Deployment",
+    "混乱": "Fleet",
+    "有序": "Evaluation",
+    "谨慎": "Observability",
+    "大胆": "Engine",
+    "独自": "Sandboxes",
+    "协作": "Deployment",
 }
 
 
 def run_quiz() -> list[tuple[int, int, int]]:
-    """Ask the 8 fixed quiz questions with arrow-key selection and return
-    the chosen (chaotic/organized, cautious/bold, solo/collaborative)
-    delta for each answer, in order."""
+    """用方向键询问 8 道固定问卷题，并按顺序返回每道题选中的
+    （混乱/有序，谨慎/大胆，独自/协作）加减分。"""
     answers = []
     for q in QUIZ_QUESTIONS:
         labels = [label for label, _ in q["choices"]]
@@ -191,13 +169,13 @@ def render_result_card(
     mascot: str = DEFAULT_MASCOT,
     color: str = DEFAULT_COLOR,
 ) -> str:
-    """Print a colorized ASCII result card to the terminal and return the
-    plain (no-ANSI-codes) text so the caller can also save it to a file.
+    """把彩色 ASCII 结果卡片打印到终端，并返回不含颜色控制符的纯文本，
+    方便调用方同时保存到文件。
 
-    meters: up to 3 (left_label, right_label, score_0_to_100) tuples, where
-    the score is how far toward the *right* label the result sits.
+    meters: 最多 3 组 (左边标签, 右边标签, 0 到 100 的分数)。
+    分数表示结果有多靠近右边的标签。
 
-    mascot/color: optional per-persona styling (see PERSONA_STYLES).
+    mascot/color: 可选的人设样式（见 PERSONA_STYLES）。
     """
     margin = "  "
     width = max(len(builder_type) + 4, 24)
@@ -228,8 +206,8 @@ def render_result_card(
         if i < len(bar_lines) - 1:
             bar_block.append(separator)
 
-    verdict = re.sub(r"\s*—\s*", ", ", verdict)
-    wrapped = textwrap.wrap(verdict, width=44) or [""]
+    verdict = re.sub(r"\s*—\s*", "，", verdict)
+    wrapped = textwrap.wrap(verdict, width=28) or [""]
     wrapped[0] = f'"{wrapped[0]}'
     wrapped[-1] = f'{wrapped[-1]}"'
     verdict_lines = [f"  {line}" for line in wrapped]
@@ -244,7 +222,7 @@ def render_result_card(
         "",
         *verdict_lines,
         "",
-        f"  judged by {judge_name}",
+        f"  评判人：{judge_name}",
     ]
 
     highlighted = {title_top, title_mid, title_bot, *bar_lines}
@@ -257,12 +235,11 @@ def render_result_card(
     return "\n".join(plain_lines)
 
 
-# Optional per-persona styling passed through to render_result_card, keyed
-# by judge_name (the name the persona calls itself, e.g. "Nefer-Ka") since
-# that's what render_card receives, not the JUDGE_PERSONAS dict key. Any
-# persona not listed here just gets the default look (default mascot, red
-# bars). Add an entry for your own persona if you want a distinct theme:
-# PERSONA_STYLES["your_persona_name"] = {...}.
+# 可选的人设样式，会传给 render_result_card。这里按 judge_name 查找
+# （也就是人设自称的名字，例如 "Nefer-Ka"），因为 render_card 收到的是这个名字，
+# 不是 JUDGE_PERSONAS 的字典键。没列在这里的人设会使用默认外观
+# （默认吉祥物、默认颜色）。如果想给自己的人设单独配主题，可以加上：
+# PERSONA_STYLES["你的评委名字"] = {...}。
 PERSONA_STYLES: dict[str, dict] = {
     "Captain Hardcode": {
         "mascot": "\n".join([
@@ -281,7 +258,7 @@ PERSONA_STYLES: dict[str, dict] = {
             ' > _.="                            "=._ <',
             "(_/                                    \\_)",
         ]),
-        "color": "\033[95m",  # bright magenta/purple
+        "color": "\033[95m",  # 亮洋红/紫色
     },
     "Nefer-Ka": {
         "mascot": "\n".join([
@@ -296,18 +273,18 @@ PERSONA_STYLES: dict[str, dict] = {
             "_.'  /=/\\=\\_",
             "    /__) \\__)",
         ]),
-        "color": "\033[93m",  # bright yellow/gold
+        "color": "\033[93m",  # 亮黄/金色
     },
     "Vex": {
         "mascot": "\n".join([
             "  ///-\\\\\\",
             "  |-   ^|",
             "  |-   -|",
-            "  |  ~ *scoff*",
+            "  |  ~ *嗤*",
             "   \\ O /",
             "    | |",
         ]),
-        "color": "\033[91m",  # bright red
+        "color": "\033[91m",  # 亮红色
     },
 }
 
@@ -330,12 +307,10 @@ POSTED_BANNER = [
 
 
 def render_mock_post(caption: str, *, posted: bool) -> str:
-    """Print a small X-styled mock post card: a "Draft" preview (shown at
-    the HITL approval prompt, before you've decided, with the caption text
-    inside) or a "Posted" confirmation (shown after post_card actually
-    runs, with a big "posted" banner instead of repeating the same
-    caption). Returns the plain text too."""
-    caption = re.sub(r"\s*—\s*", ", ", caption)
+    """打印一张仿 X 风格的模拟帖子卡片：审批前显示“草稿”预览
+    （里面是发布文案），或者在 post_card 真正执行后显示“已发布”
+    确认（用大号 posted 横幅代替重复文案）。同时返回纯文本。"""
+    caption = re.sub(r"\s*—\s*", "，", caption)
     if posted:
         banner_width = max(len(line) for line in POSTED_BANNER)
         width = banner_width + 4
@@ -347,15 +322,15 @@ def render_mock_post(caption: str, *, posted: bool) -> str:
         body = [
             *(f"│ {line}".ljust(width + 1) + "│" for line in wrapped),
             "│" + "".ljust(width) + "│",
-            "│" + "  ♡ 0    ↻ 0    ⤴ share".ljust(width) + "│",
+            "│" + "  ♡ 0    ↻ 0    ⤴ 分享".ljust(width) + "│",
         ]
     lines = [
         "┌" + "─" * width + "┐",
-        "│" + f" {HANDLE} on {PLATFORM}".ljust(width) + "│",
+        "│" + f" {HANDLE} 发布于 {PLATFORM}".ljust(width) + "│",
         "│" + "".ljust(width) + "│",
         *body,
         "└" + "─" * width + "┘",
-        "  ● Posted" if posted else "  ○ Draft, awaiting your approval",
+        "  ● 已发布" if posted else "  ○ 草稿，等待你的批准",
     ]
     text = "\n".join(lines)
     print(text)
@@ -370,44 +345,43 @@ def render_card(
     trait_scores: list[int],
     product: str,
 ) -> str:
-    """Render and save the finished result card. Call this only after
-    score_and_match has given you trait_scores and a matched product, and
-    you've decided on a builder_type headline and a one-line verdict."""
+    """绘制并保存完成的结果卡片。只有在 score_and_match 已经给出
+    trait_scores 和匹配产品，并且你已经决定好 builder_type 标题和一句评语之后，
+    才能调用它。"""
     meters = [(left, right, score) for (left, right), score in zip(TRAIT_AXES, trait_scores)]
     style = PERSONA_STYLES.get(judge_name, {})
     card_text = render_result_card(builder_type, meters, verdict, judge_name, **style)
-    safe_type = re.sub(r"[^a-z0-9]+", "_", builder_type.lower()).strip("_")
-    safe_judge = re.sub(r"[^a-z0-9]+", "_", judge_name.lower()).strip("_")
+    safe_type = re.sub(r"[^\w]+", "_", builder_type, flags=re.UNICODE).strip("_") or "card"
+    safe_judge = re.sub(r"[^\w]+", "_", judge_name, flags=re.UNICODE).strip("_") or "judge"
     out_path = OUTPUT_DIR / f"{safe_judge}_{safe_type}.txt"
-    out_path.write_text(f"{card_text}\n\n  matched product: {product}\n", encoding="utf-8")
-    return f"Card printed above and saved to {out_path}. Matched LangChain product: {product}."
+    out_path.write_text(f"{card_text}\n\n  匹配产品：{product}\n", encoding="utf-8")
+    return f"卡片已打印在上方，并保存到 {out_path}。匹配到的 LangChain 产品：{product}。"
 
 
 @tool
 def post_card(caption: str) -> str:
-    """Publish the finished result card as a mock post on X. Nothing ever
-    leaves this terminal. Only call this after render_card has produced
-    the card."""
+    """把完成的结果卡片模拟发布到 X。任何内容都不会离开这个终端。
+    只有在 render_card 已经生成卡片之后才能调用。"""
     render_mock_post(caption, posted=True)
     print(
-        "\n  * Reminder: that's a mock post, nothing left this terminal. "
-        "Screenshot your real card and share it on X or LinkedIn, tag "
-        "@LangChain, if you want it to count for real!"
+        "\n  * 提醒：这只是模拟发布，没有任何内容离开这个终端。"
+        "如果想真正分享，请截图你的卡片，发到 X 或 LinkedIn，并标记 "
+        "@LangChain。"
     )
-    return f"Posted with caption: {caption!r}"
+    return f"已用这句文案发布：{caption!r}"
 
 
 def _invoke_checked(agent, agent_input, config):
-    """Run one agent.invoke() call, turning an unfinished TODO's
-    NotImplementedError into a short, readable message instead of the full
-    LangGraph/tool-call traceback it would otherwise surface as."""
+    """执行一次 agent.invoke()。如果某个 TODO 还没完成并抛出
+    NotImplementedError，就打印简短可读的提示，而不是完整的
+    LangGraph/工具调用报错栈。"""
     try:
         return agent.invoke(agent_input, config=config, version="v2")
     except NotImplementedError as e:
-        print(f"\nStopped: {e}")
+        print(f"\n已停止：{e}")
         print(
-            "A tool call raised that above (not a crash elsewhere): finish "
-            "the TODO it's from, then rerun."
+            "上面是某次工具调用抛出的错误（不是别处崩溃）："
+            "先完成对应的 TODO，再重新运行。"
         )
         sys.exit(1)
 
@@ -422,8 +396,7 @@ def run_judge(
     interrupt_on: dict | None = None,
     thread_prefix: str = "m1-practice",
 ) -> None:
-    """Build the agent for one judge persona, run the quiz, and walk through
-    any human-in-the-loop approval prompts until it's done."""
+    """为一位评委人设创建 agent，并根据需要走完人工审批，直到结束。"""
     agent = create_deep_agent(
         model=model,
         tools=tools,
@@ -441,13 +414,13 @@ def run_judge(
         pending = result.interrupts[0].value
         decisions = []
         for req in pending["action_requests"]:
-            print(f"\n[{judge_name}] approval required for {req['name']}:")
+            print(f"\n[{judge_name}] 需要审批：{req['name']}")
             if req["name"] == "post_card":
                 render_mock_post(req["args"].get("caption", ""), posted=False)
             else:
                 for key, value in req["args"].items():
                     if isinstance(value, str):
-                        wrapped = textwrap.wrap(value, width=44) or [""]
+                        wrapped = textwrap.wrap(value, width=28) or [""]
                         indent = " " * (len(key) + 4)
                         print(f"  {key}: {wrapped[0]}")
                         for line in wrapped[1:]:
@@ -455,18 +428,18 @@ def run_judge(
                     else:
                         print(f"  {key}: {value}")
             while True:
-                choice = input("Approve, edit, or reject? (approve/edit/reject): ").strip().lower()
-                if choice in ("approve", "accept", "yes", "y"):
+                choice = input("批准、修改，还是拒绝？(approve/edit/reject，或 批准/修改/拒绝): ").strip().lower()
+                if choice in ("approve", "accept", "yes", "y", "批准", "同意"):
                     decisions.append({"type": "approve"})
                     break
-                elif choice in ("edit", "e"):
+                elif choice in ("edit", "e", "修改"):
                     edited_args = dict(req["args"])
-                    edited_args["caption"] = input("New caption: ")
+                    edited_args["caption"] = input("新的发布文案：")
                     decisions.append({"type": "edit", "edited_action": {"name": req["name"], "args": edited_args}})
                     break
-                elif choice in ("reject", "r", "no", "n"):
-                    decisions.append({"type": "reject", "message": "User rejected this card before it posted."})
+                elif choice in ("reject", "r", "no", "n", "拒绝"):
+                    decisions.append({"type": "reject", "message": "用户在发布前拒绝了这张卡片。"})
                     break
                 else:
-                    print("  Please type approve, edit, or reject.")
+                    print("  请输入 approve、edit 或 reject，也可以输入 批准、修改、拒绝。")
         result = _invoke_checked(agent, Command(resume={"decisions": decisions}), config)
