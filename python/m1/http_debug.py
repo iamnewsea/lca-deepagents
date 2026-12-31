@@ -3,7 +3,7 @@
 import json
 import sys
 from collections import defaultdict
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext, redirect_stderr
 
 import httpx
 
@@ -25,6 +25,16 @@ def _log_fields(fields):
         print(f"{name}: {value}", file=sys.stderr)
 
 
+def _format_json(body: str) -> str:
+    """完整的 JSON 按两空格缩进，普通文本保留原样。"""
+    try:
+        return json.dumps(
+            json.loads(body), ensure_ascii=False, indent=2, allow_nan=False
+        )
+    except (ValueError, RecursionError):
+        return body
+
+
 def _log_request(request: httpx.Request):
     print("\n========== HTTP 请求 ==========", file=sys.stderr)
     print(
@@ -35,7 +45,8 @@ def _log_request(request: httpx.Request):
     # print("请求头", file=sys.stderr)
     # _log_fields(request.headers)
     print("\n请求体：", file=sys.stderr)
-    print(request.content.decode("utf-8", errors="replace"), file=sys.stderr)
+    body = request.content.decode("utf-8", errors="replace")
+    print(_format_json(body), file=sys.stderr)
 
 
 def _format_tool_call(name: str, arguments: str) -> str:
@@ -52,11 +63,8 @@ def _format_tool_call(name: str, arguments: str) -> str:
     return f"调用工具 {name}\n{args}".rstrip()
 
 
-def _payloads(body: str):
-    """普通响应只有一份 JSON，流式响应的每个 data 行是一份 JSON。"""
-    if not body.startswith(("data:", "event:", ":", "id:", "retry:")):
-        yield body
-        return
+def _sse_payloads(body: str):
+    """依次读取流式响应中的 data 行。"""
     for line in body.splitlines():
         if line.startswith("data:"):
             payload = line[5:].strip()
@@ -67,10 +75,14 @@ def _payloads(body: str):
 
 
 def _format_response_body(body: str) -> str:
-    """合并每个候选回答的正文和工具调用，忽略计费信息等元数据。"""
+    """普通 JSON 保留完整结构，流式响应先合并各段正文和工具调用。"""
+    stream = body.lstrip()
+    if not stream.startswith("data:") and "\ndata:" not in stream:
+        return _format_json(body)
+
     text = defaultdict(list)
     calls = {}
-    for payload in _payloads(body.strip()):
+    for payload in _sse_payloads(stream):
         data = json.loads(payload)
         if "error" in data:
             error = data["error"]
@@ -78,7 +90,7 @@ def _format_response_body(body: str) -> str:
                 error.get("message", error) if isinstance(error, dict) else error
             )
         if "choices" not in data and "usage" not in data:
-            return payload
+            return _format_json(payload)
         for choice in data.get("choices") or []:
             index = choice.get("index", 0)
             message = choice.get("delta") or choice.get("message") or {}
@@ -93,7 +105,7 @@ def _format_response_body(body: str) -> str:
                 parts["name"].append(function.get("name") or "")
                 parts["arguments"].append(function.get("arguments") or "")
 
-    lines = ["".join(parts) for parts in text.values()]
+    lines = [_format_json("".join(parts)) for parts in text.values()]
     for parts in calls.values():
         lines.append(
             _format_tool_call("".join(parts["name"]), "".join(parts["arguments"]))
@@ -157,16 +169,25 @@ def _log_response(response: httpx.Response):
 
 @contextmanager
 def log_model_http(model, *, enabled=True):
+    """用 > 保存时，将调试期间的 stderr 合并到 stdout，退出后恢复 stderr。"""
+    redirected = sys.stdout is not None and not sys.stdout.isatty()
+    if redirected and hasattr(sys.stdout, "reconfigure"):
+        # with 外还会打印最终消息，即使关闭 HTTP 日志也要保持整个文件为 UTF-8。
+        sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
+
     if not enabled:
         yield model
         return
 
     hooks = {"request": [_log_request], "response": [_log_response]}
-    with httpx.Client(
-        event_hooks=hooks,
-        headers={"Accept-Encoding": "identity"},
-        follow_redirects=True,
-    ) as client:
+    with (
+        redirect_stderr(sys.stdout) if redirected else nullcontext(),
+        httpx.Client(
+            event_hooks=hooks,
+            headers={"Accept-Encoding": "identity"},
+            follow_redirects=True,
+        ) as client,
+    ):
         # 只替换当前脚本使用的客户端，不修改 models.py 中的共享模型。
         sdk = model.root_client.with_options(http_client=client)
         yield model.model_copy(
