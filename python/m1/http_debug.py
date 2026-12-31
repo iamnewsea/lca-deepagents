@@ -31,8 +31,8 @@ def _log_request(request: httpx.Request):
     )
     print("查询参数" if request.url.params else "查询参数（无）", file=sys.stderr)
     _log_fields(request.url.params)
-    print("请求头", file=sys.stderr)
-    _log_fields(request.headers)
+    # print("请求头", file=sys.stderr)
+    # _log_fields(request.headers)
     print("\n请求体", file=sys.stderr)
     print(request.content.decode("utf-8", errors="replace"), file=sys.stderr)
 
@@ -57,27 +57,27 @@ class _LoggingStream(httpx.SyncByteStream):
 
 def _log_response(response: httpx.Response):
     print("\n========== HTTP 响应 ==========", file=sys.stderr)
-    print(
-        response.http_version,
-        response.status_code,
-        response.reason_phrase,
-        file=sys.stderr,
-    )
-    print("响应头", file=sys.stderr)
-    _log_fields(response.headers)
-
-    print("响应体不打印日志！", file=sys.stderr)
-    print("", file=sys.stderr)
-    # print("\n响应体", file=sys.stderr)
-    # if (
-    #     response.is_stream_consumed
-    #     or response.headers.get("content-encoding", "identity") != "identity"
-    # ):
-    #     # 如果服务器仍然压缩了响应，让 HTTPX 解压并缓存，供 SDK 继续读取。
-    #     response.read()
-    #     print(response.text, file=sys.stderr)
-    # else:
-    #     response.stream = _LoggingStream(response.stream)
+    # print(
+    #     response.http_version,
+    #     response.status_code,
+    #     response.reason_phrase,
+    #     file=sys.stderr,
+    # )
+    # print("响应头", file=sys.stderr)
+    # _log_fields(response.headers)
+    #
+    # print("响应体不打印日志！", file=sys.stderr)
+    # print("", file=sys.stderr)
+    print("\n响应体", file=sys.stderr)
+    if (
+        response.is_stream_consumed
+        or response.headers.get("content-encoding", "identity") != "identity"
+    ):
+        # 如果服务器仍然压缩了响应，让 HTTPX 解压并缓存，供 SDK 继续读取。
+        response.read()
+        print(response.text, file=sys.stderr)
+    else:
+        response.stream = _LoggingStream(response.stream)
 
 
 @contextmanager
